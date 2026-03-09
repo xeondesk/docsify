@@ -1,0 +1,4 @@
+project_id = "hxnrdilnpnjalujxwecr"
+
+[functions.docs-ai]
+verify_jwt = false
