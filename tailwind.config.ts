@@ -47,6 +47,28 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        "docs-sidebar": {
+          bg: "hsl(var(--sidebar-bg))",
+          fg: "hsl(var(--sidebar-fg))",
+          "fg-active": "hsl(var(--sidebar-fg-active))",
+          border: "hsl(var(--sidebar-border))",
+          hover: "hsl(var(--sidebar-hover))",
+          accent: "hsl(var(--sidebar-accent))",
+        },
+        editor: {
+          bg: "hsl(var(--editor-bg))",
+          line: "hsl(var(--editor-line))",
+          gutter: "hsl(var(--editor-gutter))",
+        },
+        preview: {
+          bg: "hsl(var(--preview-bg))",
+        },
+        ai: {
+          bg: "hsl(var(--ai-bg))",
+          fg: "hsl(var(--ai-fg))",
+          "input-bg": "hsl(var(--ai-input-bg))",
+          border: "hsl(var(--ai-border))",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
