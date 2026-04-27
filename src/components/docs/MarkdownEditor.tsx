@@ -1,5 +1,5 @@
 import { useRef, useEffect } from "react";
-import { Bold, Italic, Code, List, Heading1, Heading2, Link, Image, Quote } from "lucide-react";
+import { Bold, Italic, Code, List, Heading1, Heading2, Link, Image, Quote, Info } from "lucide-react";
 
 interface MarkdownEditorProps {
   content: string;
@@ -17,6 +17,7 @@ const toolbarButtons = [
   { icon: Quote, label: "Quote", prefix: "> ", suffix: "" },
   { icon: Link, label: "Link", prefix: "[", suffix: "](url)" },
   { icon: Image, label: "Image", prefix: "![alt](", suffix: ")" },
+  { icon: Info, label: "Callout", prefix: "> [!NOTE]\n> ", suffix: "" },
 ];
 
 export default function MarkdownEditor({ content, onChange, fileName }: MarkdownEditorProps) {
