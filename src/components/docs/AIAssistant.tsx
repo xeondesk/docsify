@@ -1,25 +1,31 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, X, Wand2, FileText, Lightbulb, Pencil, Copy, Check } from "lucide-react";
+import { Send, Sparkles, X, Wand2, FileText, Lightbulb, Pencil, Copy, Check, Quote } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { streamDocsAI, ChatMessage } from "@/lib/ai-stream";
+import { streamDocsAI, ChatMessage, Citation } from "@/lib/ai-stream";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { toast } from "sonner";
 
 interface AIAssistantProps {
   isOpen: boolean;
   onClose: () => void;
   onInsert: (text: string) => void;
+  onJumpToSource: (pageId: string, anchor: string | null) => void;
   currentContent: string;
+}
+
+interface MessageWithCitations extends ChatMessage {
+  citations?: Citation[];
 }
 
 const suggestions = [
   { icon: Pencil, label: "Improve writing", prompt: "Improve the writing quality, clarity, and structure of the current documentation page. Provide the improved version." },
   { icon: FileText, label: "Add code examples", prompt: "Add more practical code examples to the current documentation page. Show the new examples I should add." },
-  { icon: Lightbulb, label: "Suggest new sections", prompt: "Analyze the current documentation page and suggest 3-5 additional sections that would make it more comprehensive. For each, give a title and brief description of what to cover." },
+  { icon: Lightbulb, label: "Suggest new sections", prompt: "Analyze the current documentation page and suggest 3-5 additional sections that would make it more comprehensive." },
 ];
 
-export default function AIAssistant({ isOpen, onClose, onInsert, currentContent }: AIAssistantProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export default function AIAssistant({ isOpen, onClose, onInsert, onJumpToSource, currentContent }: AIAssistantProps) {
+  const [messages, setMessages] = useState<MessageWithCitations[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
@@ -34,7 +40,7 @@ export default function AIAssistant({ isOpen, onClose, onInsert, currentContent 
     if (!message.trim() || isLoading) return;
 
     setInput("");
-    const userMsg: ChatMessage = { role: "user", content: message };
+    const userMsg: MessageWithCitations = { role: "user", content: message };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setIsLoading(true);
@@ -52,9 +58,18 @@ export default function AIAssistant({ isOpen, onClose, onInsert, currentContent 
     };
 
     await streamDocsAI({
-      messages: newMessages,
+      messages: newMessages.map(({ role, content }) => ({ role, content })),
       currentContent,
       onDelta: upsertAssistant,
+      onCitations: (cits) => {
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last?.role === "assistant") {
+            return prev.map((m, i) => (i === prev.length - 1 ? { ...m, citations: cits } : m));
+          }
+          return prev;
+        });
+      },
       onDone: () => setIsLoading(false),
       onError: (err) => {
         toast.error(err);
@@ -93,7 +108,7 @@ export default function AIAssistant({ isOpen, onClose, onInsert, currentContent 
               <span className="text-sm font-medium text-docs-sidebar-fg-active" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                 AI Assistant
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary font-medium">Live</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary font-medium">RAG</span>
             </div>
             <button onClick={onClose} className="p-1 rounded hover:bg-ai-input-bg text-ai-fg transition-colors">
               <X className="w-4 h-4" />
@@ -111,7 +126,7 @@ export default function AIAssistant({ isOpen, onClose, onInsert, currentContent 
                   AI Docs Assistant
                 </p>
                 <p className="text-xs text-ai-fg/50">
-                  I can rewrite, improve, and generate documentation content.
+                  I search your docs and cite my sources.
                 </p>
               </div>
             )}
@@ -131,10 +146,30 @@ export default function AIAssistant({ isOpen, onClose, onInsert, currentContent 
                 }`}>
                   {msg.role === "assistant" ? (
                     <div className="markdown-preview text-xs [&_h1]:text-base [&_h2]:text-sm [&_h3]:text-sm [&_p]:text-xs [&_li]:text-xs [&_code]:text-[11px] [&_pre]:text-[11px]">
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                     </div>
                   ) : (
                     msg.content
+                  )}
+                  {msg.role === "assistant" && msg.citations && msg.citations.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-ai-border space-y-1">
+                      <div className="flex items-center gap-1 text-[10px] text-ai-fg/60 uppercase tracking-wide font-medium">
+                        <Quote className="w-3 h-3" /> Sources
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {msg.citations.map((c) => (
+                          <button
+                            key={c.n}
+                            onClick={() => onJumpToSource(c.page_id, c.anchor)}
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary hover:bg-primary/25 transition-colors flex items-center gap-1"
+                            title={c.heading ? `${c.page_title} — ${c.heading}` : c.page_title}
+                          >
+                            <span className="font-mono">[{c.n}]</span>
+                            <span className="truncate max-w-[120px]">{c.page_title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                   {msg.role === "assistant" && msg.content && (
                     <div className="flex gap-1 mt-2 pt-2 border-t border-ai-border">
@@ -195,7 +230,7 @@ export default function AIAssistant({ isOpen, onClose, onInsert, currentContent 
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-                placeholder="Ask AI to help with docs..."
+                placeholder="Ask anything about your docs..."
                 className="flex-1 bg-transparent text-sm text-docs-sidebar-fg-active placeholder:text-ai-fg/40 outline-none"
                 disabled={isLoading}
               />
