@@ -14,13 +14,153 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      doc_chunks: {
+        Row: {
+          anchor: string | null
+          content: string
+          created_at: string
+          embedding: string | null
+          heading: string | null
+          id: string
+          page_id: string
+          position: number
+          tsv: unknown
+        }
+        Insert: {
+          anchor?: string | null
+          content: string
+          created_at?: string
+          embedding?: string | null
+          heading?: string | null
+          id?: string
+          page_id: string
+          position?: number
+          tsv?: unknown
+        }
+        Update: {
+          anchor?: string | null
+          content?: string
+          created_at?: string
+          embedding?: string | null
+          heading?: string | null
+          id?: string
+          page_id?: string
+          position?: number
+          tsv?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_chunks_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "doc_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_pages: {
+        Row: {
+          content: string
+          created_at: string
+          icon: string | null
+          id: string
+          is_folder: boolean
+          parent_id: string | null
+          position: number
+          slug: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          content?: string
+          created_at?: string
+          icon?: string | null
+          id?: string
+          is_folder?: boolean
+          parent_id?: string | null
+          position?: number
+          slug: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          icon?: string | null
+          id?: string
+          is_folder?: boolean
+          parent_id?: string | null
+          position?: number
+          slug?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_pages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "doc_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_versions: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          page_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          page_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          page_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_versions_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "doc_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      match_doc_chunks: {
+        Args: { match_count?: number; query_embedding: string }
+        Returns: {
+          anchor: string
+          content: string
+          heading: string
+          id: string
+          page_id: string
+          similarity: number
+        }[]
+      }
+      search_doc_chunks: {
+        Args: { match_count?: number; q: string }
+        Returns: {
+          anchor: string
+          content: string
+          heading: string
+          id: string
+          page_id: string
+          score: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

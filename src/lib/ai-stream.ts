@@ -2,16 +2,27 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/docs-ai`;
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
+export interface Citation {
+  n: number;
+  page_id: string;
+  page_slug: string;
+  page_title: string;
+  heading: string | null;
+  anchor: string | null;
+}
+
 export async function streamDocsAI({
   messages,
   currentContent,
   onDelta,
+  onCitations,
   onDone,
   onError,
 }: {
   messages: ChatMessage[];
   currentContent: string;
   onDelta: (text: string) => void;
+  onCitations?: (citations: Citation[]) => void;
   onDone: () => void;
   onError: (error: string) => void;
 }) {
@@ -29,7 +40,6 @@ export async function streamDocsAI({
     onError(data.error || `Error ${resp.status}`);
     return;
   }
-
   if (!resp.body) {
     onError("No response body");
     return;
@@ -39,6 +49,24 @@ export async function streamDocsAI({
   const decoder = new TextDecoder();
   let buffer = "";
   let streamDone = false;
+
+  const handleData = (jsonStr: string) => {
+    if (jsonStr === "[DONE]") {
+      streamDone = true;
+      return;
+    }
+    try {
+      const parsed = JSON.parse(jsonStr);
+      if (parsed.__citations && Array.isArray(parsed.__citations)) {
+        onCitations?.(parsed.__citations);
+        return;
+      }
+      const content = parsed.choices?.[0]?.delta?.content as string | undefined;
+      if (content) onDelta(content);
+    } catch {
+      throw new Error("partial");
+    }
+  };
 
   while (!streamDone) {
     const { done, value } = await reader.read();
@@ -55,15 +83,9 @@ export async function streamDocsAI({
       if (!line.startsWith("data: ")) continue;
 
       const jsonStr = line.slice(6).trim();
-      if (jsonStr === "[DONE]") {
-        streamDone = true;
-        break;
-      }
-
       try {
-        const parsed = JSON.parse(jsonStr);
-        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-        if (content) onDelta(content);
+        handleData(jsonStr);
+        if (streamDone) break;
       } catch {
         buffer = line + "\n" + buffer;
         break;
@@ -79,12 +101,11 @@ export async function streamDocsAI({
       if (raw.startsWith(":") || raw.trim() === "") continue;
       if (!raw.startsWith("data: ")) continue;
       const jsonStr = raw.slice(6).trim();
-      if (jsonStr === "[DONE]") continue;
       try {
-        const parsed = JSON.parse(jsonStr);
-        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-        if (content) onDelta(content);
-      } catch { /* ignore */ }
+        handleData(jsonStr);
+      } catch {
+        /* ignore */
+      }
     }
   }
 

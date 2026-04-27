@@ -9,6 +9,8 @@ interface EditorHeaderProps {
   onToggleAI: () => void;
   fileName: string;
   hasChanges: boolean;
+  onSave?: () => void;
+  saving?: boolean;
 }
 
 export default function EditorHeader({
@@ -18,6 +20,8 @@ export default function EditorHeader({
   onToggleAI,
   fileName,
   hasChanges,
+  onSave,
+  saving,
 }: EditorHeaderProps) {
   const viewButtons: { mode: ViewMode; icon: typeof Code; label: string }[] = [
     { mode: "editor", icon: Code, label: "Editor" },
@@ -74,9 +78,13 @@ export default function EditorHeader({
         </button>
 
         {/* Save */}
-        <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors">
+        <button
+          onClick={onSave}
+          disabled={!hasChanges || saving}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
           <Save className="w-3.5 h-3.5" />
-          Save
+          {saving ? "Saving…" : "Save & Index"}
         </button>
       </div>
     </div>
