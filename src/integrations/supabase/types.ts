@@ -24,6 +24,7 @@ export type Database = {
           id: string
           page_id: string
           position: number
+          tsv: unknown
         }
         Insert: {
           anchor?: string | null
@@ -34,6 +35,7 @@ export type Database = {
           id?: string
           page_id: string
           position?: number
+          tsv?: unknown
         }
         Update: {
           anchor?: string | null
@@ -44,6 +46,7 @@ export type Database = {
           id?: string
           page_id?: string
           position?: number
+          tsv?: unknown
         }
         Relationships: [
           {
@@ -145,6 +148,17 @@ export type Database = {
           id: string
           page_id: string
           similarity: number
+        }[]
+      }
+      search_doc_chunks: {
+        Args: { match_count?: number; q: string }
+        Returns: {
+          anchor: string
+          content: string
+          heading: string
+          id: string
+          page_id: string
+          score: number
         }[]
       }
     }
