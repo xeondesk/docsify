@@ -7,20 +7,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-async function embedQuery(text: string, key: string): Promise<number[] | null> {
-  try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/embeddings", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/text-embedding-004", input: [text] }),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.data[0].embedding;
-  } catch {
-    return null;
-  }
-}
+// Note: Lovable AI Gateway does not currently expose embeddings models, so we
+// use Postgres full-text search via the search_doc_chunks RPC for retrieval.
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });

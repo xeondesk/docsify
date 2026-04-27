@@ -14,11 +14,7 @@ interface Chunk {
 }
 
 function slugifyAnchor(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-");
+  return s.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
 }
 
 function chunkMarkdown(md: string): Chunk[] {
@@ -30,9 +26,7 @@ function chunkMarkdown(md: string): Chunk[] {
 
   const flush = () => {
     const content = buffer.join("\n").trim();
-    if (content.length > 20) {
-      chunks.push({ heading: currentHeading, anchor: currentAnchor, content });
-    }
+    if (content.length > 20) chunks.push({ heading: currentHeading, anchor: currentAnchor, content });
     buffer = [];
   };
 
@@ -48,13 +42,9 @@ function chunkMarkdown(md: string): Chunk[] {
   }
   flush();
 
-  // Split overly-long chunks (>1200 chars) by paragraph.
   const final: Chunk[] = [];
   for (const c of chunks) {
-    if (c.content.length <= 1200) {
-      final.push(c);
-      continue;
-    }
+    if (c.content.length <= 1200) { final.push(c); continue; }
     const paras = c.content.split(/\n\n+/);
     let buf = "";
     for (const p of paras) {
@@ -70,53 +60,20 @@ function chunkMarkdown(md: string): Chunk[] {
   return final;
 }
 
-export async function embedTexts(texts: string[]): Promise<number[][]> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY missing");
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/embeddings", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${LOVABLE_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "google/text-embedding-004",
-      input: texts,
-    }),
-  });
-  if (!res.ok) {
-    const t = await res.text();
-    throw new Error(`Embeddings API error ${res.status}: ${t}`);
-  }
-  const json = await res.json();
-  return json.data.map((d: { embedding: number[] }) => d.embedding);
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
   try {
     const { page_id } = await req.json();
     if (!page_id) {
       return new Response(JSON.stringify({ error: "page_id required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: page, error: pageErr } = await supabase
-      .from("doc_pages")
-      .select("id, content, is_folder")
-      .eq("id", page_id)
-      .single();
+      .from("doc_pages").select("id, content, is_folder").eq("id", page_id).single();
     if (pageErr || !page) throw new Error(pageErr?.message ?? "Page not found");
 
-    // Wipe existing chunks
     await supabase.from("doc_chunks").delete().eq("page_id", page_id);
 
     if (page.is_folder || !page.content?.trim()) {
@@ -132,19 +89,9 @@ serve(async (req) => {
       });
     }
 
-    const embeddings = await embedTexts(
-      chunks.map((c) => `${c.heading ?? ""}\n${c.content}`),
-    );
-
     const rows = chunks.map((c, i) => ({
-      page_id,
-      heading: c.heading,
-      anchor: c.anchor,
-      content: c.content,
-      embedding: embeddings[i] as unknown as string, // pgvector accepts JSON array
-      position: i,
+      page_id, heading: c.heading, anchor: c.anchor, content: c.content, position: i,
     }));
-
     const { error: insErr } = await supabase.from("doc_chunks").insert(rows);
     if (insErr) throw insErr;
 
@@ -153,9 +100,8 @@ serve(async (req) => {
     });
   } catch (e) {
     console.error("embed-docs error:", e);
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });
