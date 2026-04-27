@@ -28,36 +28,33 @@ serve(async (req) => {
         Deno.env.get("SUPABASE_URL")!,
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       );
-      const emb = await embedQuery(lastUser.content, LOVABLE_API_KEY);
-      if (emb) {
-        const { data: matches } = await supabase.rpc("match_doc_chunks", {
-          query_embedding: emb as unknown as string,
-          match_count: 5,
+      const { data: matches } = await supabase.rpc("search_doc_chunks", {
+        q: lastUser.content,
+        match_count: 5,
+      });
+      if (matches && matches.length > 0) {
+        const pageIds = Array.from(new Set(matches.map((m: { page_id: string }) => m.page_id)));
+        const { data: pages } = await supabase
+          .from("doc_pages")
+          .select("id, slug, title")
+          .in("id", pageIds);
+        const pageMap = new Map(
+          (pages ?? []).map((p: { id: string; slug: string; title: string }) => [p.id, p]),
+        );
+        citations = matches.map((m: { page_id: string; heading: string | null; anchor: string | null }, i: number) => {
+          const p = pageMap.get(m.page_id);
+          return {
+            n: i + 1,
+            page_id: m.page_id,
+            page_slug: p?.slug ?? "",
+            page_title: p?.title ?? "Untitled",
+            heading: m.heading,
+            anchor: m.anchor,
+          };
         });
-        if (matches && matches.length > 0) {
-          const pageIds = Array.from(new Set(matches.map((m: { page_id: string }) => m.page_id)));
-          const { data: pages } = await supabase
-            .from("doc_pages")
-            .select("id, slug, title")
-            .in("id", pageIds);
-          const pageMap = new Map(
-            (pages ?? []).map((p: { id: string; slug: string; title: string }) => [p.id, p]),
-          );
-          citations = matches.map((m: { page_id: string; heading: string | null; anchor: string | null }, i: number) => {
-            const p = pageMap.get(m.page_id);
-            return {
-              n: i + 1,
-              page_id: m.page_id,
-              page_slug: p?.slug ?? "",
-              page_title: p?.title ?? "Untitled",
-              heading: m.heading,
-              anchor: m.anchor,
-            };
-          });
-          retrievedContext = matches
-            .map((m: { content: string }, i: number) => `[${i + 1}] ${m.content}`)
-            .join("\n\n---\n\n");
-        }
+        retrievedContext = matches
+          .map((m: { content: string }, i: number) => `[${i + 1}] ${m.content}`)
+          .join("\n\n---\n\n");
       }
     }
 
