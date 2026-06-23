@@ -7,18 +7,36 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-// Note: Lovable AI Gateway does not currently expose embeddings models, so we
-// use Postgres full-text search via the search_doc_chunks RPC for retrieval.
-
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  // Require authenticated caller — protects AI credits and inputs.
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const authClient = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_ANON_KEY")!,
+    { global: { headers: { Authorization: authHeader } } },
+  );
+  const token = authHeader.replace("Bearer ", "");
+  const { data: claimsData, error: claimsErr } = await authClient.auth.getClaims(token);
+  if (claimsErr || !claimsData?.claims) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   try {
     const { messages, currentContent } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Retrieval: embed the latest user message and pull top chunks across the docs.
     const lastUser = [...messages].reverse().find((m: { role: string }) => m.role === "user");
     let citations: { n: number; page_id: string; page_slug: string; page_title: string; heading: string | null; anchor: string | null }[] = [];
     let retrievedContext = "";
@@ -104,7 +122,6 @@ ${currentContent ? `\n## The user is currently editing this page\n\n\`\`\`markdo
       });
     }
 
-    // Stream the body and append a final SSE event with citations.
     const stream = new ReadableStream({
       async start(controller) {
         const reader = aiResp.body!.getReader();
@@ -114,7 +131,6 @@ ${currentContent ? `\n## The user is currently editing this page\n\n\`\`\`markdo
             if (done) break;
             controller.enqueue(value);
           }
-          // Emit citations as a custom SSE event so the client can render source chips.
           const meta = `\ndata: ${JSON.stringify({ __citations: citations })}\n\n`;
           controller.enqueue(new TextEncoder().encode(meta));
         } finally {
